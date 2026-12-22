@@ -142,11 +142,15 @@ public partial class MainWindow
             Text = board?.Name ?? "", MaxLength = 64,
             Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 4, 0, 8),
         };
+        var palette = PinboardPalette.Colors.Keys
+            .Select(name => new BoardChoice(null, name, name)).ToArray();
         var color = new ComboBox
         {
             Style = (Style)FindResource("FluentPicker"), Height = 32,
-            ItemsSource = new[] { "Gray", "Blue", "Green", "Orange", "Purple" },
-            SelectedItem = board?.Color ?? "Gray", Margin = new Thickness(0, 4, 0, 0),
+            ItemTemplate = (DataTemplate)FindResource("PinboardChoiceTemplate"),
+            ItemsSource = palette, SelectedValuePath = nameof(BoardChoice.Color),
+            SelectedValue = board?.Color ?? ChooseNewBoardColor(),
+            Margin = new Thickness(0, 4, 0, 0),
         };
         var save = CreateDialogButton("Save", primary: true);
         save.IsDefault = true;
@@ -170,7 +174,7 @@ public partial class MainWindow
             return;
 
         var newName = name.Text;
-        var newColor = (string)color.SelectedItem;
+        var newColor = (string)color.SelectedValue;
         await RunBoardChange(() =>
         {
             var id = current.SaveBoard(board?.Id, newName, newColor);
@@ -261,5 +265,16 @@ public partial class MainWindow
         });
     }
 
-    private sealed record BoardChoice(Guid? Id, string Name, string Color);
+    private string ChooseNewBoardColor()
+    {
+        var used = BoardFilter.Items.Cast<BoardChoice>().Select(board => board.Color).ToHashSet();
+        var unused = PinboardPalette.Colors.Keys.Where(color => !used.Contains(color)).ToArray();
+        var choices = unused.Length > 0 ? unused : PinboardPalette.Colors.Keys.ToArray();
+        return choices[Random.Shared.Next(choices.Length)];
+    }
+
+    private sealed record BoardChoice(Guid? Id, string Name, string Color)
+    {
+        public string Outline => PinboardPalette.Colors.GetValueOrDefault(Color, "Transparent");
+    }
 }

@@ -10,6 +10,14 @@
         <local:ClipImageConverter x:Key="ClipImage" />
         <local:ClipHeaderBrushConverter x:Key="ClipHeaderBrush" />
         <local:PinboardSwatchFillConverter x:Key="PinboardSwatchFill" />
+        <DataTemplate x:Key="PinboardChoiceTemplate">
+            <DockPanel>
+                <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2"
+                           Margin="0,0,6,0" Stroke="{Binding Outline}"
+                           Fill="{Binding Stroke, RelativeSource={RelativeSource Self}, Converter={StaticResource PinboardSwatchFill}}" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </DataTemplate>
 
         <Style x:Key="RackButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -110,18 +118,7 @@
                             Background="{DynamicResource FluentToolbar}" IsHitTestVisible="False" />
                     <ComboBox x:Name="BoardFilter" Width="128" Height="36" VerticalContentAlignment="Center"
                               Style="{StaticResource FluentPicker}" AutomationProperties.Name="History or pinboard"
-                              SelectionChanged="BoardChanged">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel>
-                                    <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2"
-                                               Margin="0,0,6,0" Stroke="{Binding Color}"
-                                               Fill="{Binding Stroke, RelativeSource={RelativeSource Self}, Converter={StaticResource PinboardSwatchFill}}" />
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                              ItemTemplate="{StaticResource PinboardChoiceTemplate}" SelectionChanged="BoardChanged" />
 
                     <TextBox x:Name="Query" Grid.Column="1" Margin="12,0" Height="36" MaxLength="256"
                              VerticalAlignment="Center"

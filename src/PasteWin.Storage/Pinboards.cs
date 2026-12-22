@@ -1,5 +1,25 @@
 namespace PasteWin.Storage;
 
+public static class PinboardPalette
+{
+    public static IReadOnlyDictionary<string, string> Colors { get; } =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["Red"] = "#FF383C",
+                ["Orange"] = "#FF8D28",
+                ["Yellow"] = "#FFCC00",
+                ["Green"] = "#34C759",
+                ["Mint"] = "#00C8B3",
+                ["Teal"] = "#00C3D0",
+                ["Cyan"] = "#00C0E8",
+                ["Blue"] = "#0088FF",
+                ["Purple"] = "#CB30E0",
+                ["Pink"] = "#FF2D55",
+                ["Gray"] = "#8E8E93",
+            });
+}
+
 public sealed partial class HistoryLibrary
 {
     public IReadOnlyList<Pinboard> ListBoards()
@@ -12,7 +32,7 @@ public sealed partial class HistoryLibrary
     {
         name = name.Trim();
         if (name.Length is 0 or > 64 || name.Any(char.IsControl) ||
-            color is not ("Gray" or "Blue" or "Green" or "Orange" or "Purple"))
+            color is null || !PinboardPalette.Colors.ContainsKey(color))
             return null;
 
         using var db = Connect();
