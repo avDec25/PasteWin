@@ -69,7 +69,7 @@ public partial class MainWindow : Window
 
     private void RefreshAppearance() => FluentAppearance.Refresh(this, FluentAppearance.Material.Acrylic);
 
-    internal async Task OpenLibrary()
+    internal async Task<bool> OpenLibrary()
     {
         try
         {
@@ -80,7 +80,7 @@ public partial class MainWindow : Window
                 return new HistoryLibrary(Path.Combine(directory, "history.db"), TimeProvider.System);
             });
             if (Dispatcher.HasShutdownStarted)
-                return;
+                return false;
 
             library = opened;
             capture = new TextCapture(new CapturePolicy(false, []), opened, TimeProvider.System);
@@ -94,10 +94,12 @@ public partial class MainWindow : Window
                 () => Dispatcher.BeginInvoke(() => Status.Text = "A clipboard update could not be saved."));
             await LoadBoards();
             await RefreshResults();
+            return !Dispatcher.HasShutdownStarted;
         }
         catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Status.Text = "Clipboard capture could not start.";
+            return false;
         }
     }
 
