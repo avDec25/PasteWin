@@ -9,6 +9,25 @@ using Binding = System.Windows.Data.Binding;
 
 namespace PasteWin.App;
 
+public sealed class PinboardSwatchFillConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is not SolidColorBrush outline)
+            return DependencyProperty.UnsetValue;
+
+        var color = outline.Color;
+        const double shade = 0.60;
+        var fill = new SolidColorBrush(System.Windows.Media.Color.FromArgb(
+            color.A, (byte)(color.R * shade), (byte)(color.G * shade), (byte)(color.B * shade)));
+        fill.Freeze();
+        return fill;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}
+
 public sealed class ClipImageConverter : IValueConverter
 {
     public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>

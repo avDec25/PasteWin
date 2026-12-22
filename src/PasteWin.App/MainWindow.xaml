@@ -9,6 +9,7 @@
     <Window.Resources>
         <local:ClipImageConverter x:Key="ClipImage" />
         <local:ClipHeaderBrushConverter x:Key="ClipHeaderBrush" />
+        <local:PinboardSwatchFillConverter x:Key="PinboardSwatchFill" />
 
         <Style x:Key="RackButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -113,7 +114,9 @@
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <Rectangle Width="8" Height="8" Margin="0,0,6,0" Fill="{Binding Color}" />
+                                    <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2"
+                                               Margin="0,0,6,0" Stroke="{Binding Color}"
+                                               Fill="{Binding Stroke, RelativeSource={RelativeSource Self}, Converter={StaticResource PinboardSwatchFill}}" />
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </DataTemplate>
