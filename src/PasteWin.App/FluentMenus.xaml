@@ -1,0 +1,107 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="FluentMenuItem" TargetType="MenuItem">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Foreground" Value="{DynamicResource FluentText}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Grid>
+                        <Border x:Name="ItemSurface" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="1" CornerRadius="5" Padding="8,3">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter ContentSource="Icon" VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left" />
+                                <ContentPresenter Grid.Column="1" ContentSource="Header"
+                                                  Margin="0,0,8,0" VerticalAlignment="Center"
+                                                  RecognizesAccessKey="True" />
+                                <TextBlock x:Name="Chevron" Grid.Column="2" Text="&#xE76C;"
+                                           FontFamily="Segoe Fluent Icons" FontSize="11"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource FluentSecondary}" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False"
+                               Placement="Right" PlacementTarget="{Binding ElementName=ItemSurface}"
+                               IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <Border x:Name="SubmenuFlyout" Margin="4,0,8,8" MinWidth="194" CornerRadius="8" Padding="4"
+                                    Background="{DynamicResource FluentMenuSurface}"
+                                    BorderBrush="{DynamicResource FluentStroke}" BorderThickness="1">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="13" ShadowDepth="3" Direction="270"
+                                                      Opacity="{DynamicResource FluentMenuShadow}" />
+                                </Border.Effect>
+                                <ScrollViewer MaxHeight="420" CanContentScroll="True"
+                                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                              Focusable="False">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Chevron" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource FluentMenuHover}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ItemSurface" Property="BorderBrush" Value="{DynamicResource FluentAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource FluentSecondary}" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="FluentMenuSeparator" TargetType="Separator">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="1" Margin="8,4" Background="{DynamicResource FluentStroke}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="FluentContextMenu" TargetType="ContextMenu">
+        <Style.Resources>
+            <Style TargetType="MenuItem" BasedOn="{StaticResource FluentMenuItem}" />
+            <Style TargetType="Separator" BasedOn="{StaticResource FluentMenuSeparator}" />
+        </Style.Resources>
+        <Setter Property="MinWidth" Value="208" />
+        <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource FluentText}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border x:Name="MenuFlyout" Margin="8" CornerRadius="8" Padding="4"
+                            Background="{DynamicResource FluentMenuSurface}"
+                            BorderBrush="{DynamicResource FluentStroke}" BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="13" ShadowDepth="3" Direction="270"
+                                              Opacity="{DynamicResource FluentMenuShadow}" />
+                        </Border.Effect>
+                        <ScrollViewer MaxHeight="420" CanContentScroll="True" Focusable="False"
+                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

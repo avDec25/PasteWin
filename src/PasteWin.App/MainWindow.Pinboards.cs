@@ -1,0 +1,259 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using PasteWin.Storage;
+using Button = System.Windows.Controls.Button;
+using ComboBox = System.Windows.Controls.ComboBox;
+using ContextMenu = System.Windows.Controls.ContextMenu;
+using Label = System.Windows.Controls.Label;
+using MessageBox = System.Windows.MessageBox;
+using TextBox = System.Windows.Controls.TextBox;
+
+namespace PasteWin.App;
+
+public partial class MainWindow
+{
+    private static readonly BoardChoice History = new(null, "History", "Transparent");
+    private BoardChoice SelectedBoard => BoardFilter.SelectedItem as BoardChoice ?? History;
+
+    private async Task LoadBoards(Guid? selectedId = null)
+    {
+        if (library is not { } current)
+            return;
+
+        var boards = await Task.Run(current.ListBoards);
+        var choices = new[] { History }.Concat(boards.Select(board => new BoardChoice(board.Id, board.Name, board.Color))).ToArray();
+        BoardFilter.ItemsSource = choices;
+        BoardFilter.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selectedId) ?? History;
+    }
+
+    private void BoardChanged(object sender, RoutedEventArgs e)
+    {
+        QueueRefresh();
+    }
+
+    private void PinClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || library is null)
+            return;
+
+        var ids = SelectedInOrder().Select(entry => entry.Id).ToArray();
+        if (ids.Length == 0)
+        {
+            Status.Text = "Select a clip to pin.";
+            return;
+        }
+
+        var menu = new ContextMenu();
+        AddPinDestinations(menu, ids);
+        OpenMenu(button, menu);
+    }
+
+    private void AddPinDestinations(ItemsControl menu, Guid[] ids, Guid? excludeBoard = null)
+    {
+        if (library is not { } current)
+            return;
+
+        var choices = BoardFilter.Items.Cast<BoardChoice>()
+            .Where(board => board.Id.HasValue && board.Id != excludeBoard);
+        foreach (var choice in choices)
+        {
+            AddMenuItem(menu, choice.Name, async () =>
+            {
+                var destination = choice.Id!.Value;
+                int count = 0;
+                await RunBoardChange(() =>
+                {
+                    count = current.Pin(destination, ids);
+                    return destination;
+                }, () => count switch
+                {
+                    0 => "No clips could be pinned.",
+                    1 => $"Pinned 1 clip to {choice.Name}.",
+                    _ => $"Pinned {count} clips to {choice.Name}.",
+                });
+            });
+        }
+
+        AddMenuItem(menu, "New pinboard", () => EditBoard(null, ids));
+    }
+
+    private void AddBoardActions(ContextMenu menu)
+    {
+        if (library is not { } current)
+            return;
+
+        var selected = SelectedBoard;
+        AddMenuItem(menu, "New pinboard", () => EditBoard(null, []), glyph: "\uE710");
+        if (selected.Id is { } id)
+        {
+            AddMenuItem(menu, "Rename or change color", () => EditBoard(selected, []), glyph: "\uE70F");
+            var position = BoardFilter.SelectedIndex;
+            AddMenuItem(menu, "Move earlier", () => RunBoardChange(() => { current.MoveBoard(id, -1); return id; }),
+                enabled: position > 1, glyph: "\uE74A");
+            AddMenuItem(menu, "Move later", () => RunBoardChange(() => { current.MoveBoard(id, 1); return id; }),
+                enabled: position < BoardFilter.Items.Count - 1, glyph: "\uE74B");
+            AddMenuItem(menu, "Delete pinboard", async () =>
+            {
+                if (MessageBox.Show(this, "Delete this pinboard? Clips still present in history will stay there.",
+                        "PasteWin", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                    await RunBoardChange(() => { current.DeleteBoard(id); return null; });
+            }, glyph: "\uE74D");
+        }
+
+        if (Results.SelectedItem is HistoryEntry entry)
+        {
+            if (selected.Id is not null && entry.InHistory)
+                AddMenuItem(menu, "Show selected clip in history", () => ShowClip(entry.Id, null), glyph: "\uE81C");
+            else if (selected.Id is null && entry.BoardId is { } board)
+                AddMenuItem(menu, "Show selected clip on its pinboard", () => ShowClip(entry.Id, board), glyph: "\uE718");
+        }
+    }
+
+    private async Task ShowClip(Guid id, Guid? board)
+    {
+        BoardFilter.SelectedItem = BoardFilter.Items.Cast<BoardChoice>().FirstOrDefault(item => item.Id == board) ?? History;
+        Query.Clear();
+        SourceFilter.Clear();
+        SinceFilter.SelectedDate = null;
+        refresh.Stop();
+        await RefreshResults();
+        var match = Results.Items.Cast<HistoryEntry>().FirstOrDefault(item => item.Id == id);
+        if (match is not null)
+        {
+            Results.SelectedItem = match;
+            Results.ScrollIntoView(match);
+        }
+        else
+        {
+            Status.Text = "The clip is outside the visible results.";
+        }
+    }
+
+    private async Task EditBoard(BoardChoice? board, Guid[] clips)
+    {
+        if (library is not { } current)
+            return;
+
+        var name = new TextBox { Text = board?.Name ?? "", MaxLength = 64, Margin = new Thickness(0, 4, 0, 8) };
+        var color = new ComboBox
+        {
+            ItemsSource = new[] { "Gray", "Blue", "Green", "Orange", "Purple" },
+            SelectedItem = board?.Color ?? "Gray", Margin = new Thickness(0, 4, 0, 8),
+        };
+        var save = new Button { Content = "Save", IsDefault = true, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        var content = new StackPanel { Margin = new Thickness(12) };
+        content.Children.Add(new Label { Content = "_Name", Target = name });
+        content.Children.Add(name);
+        content.Children.Add(new Label { Content = "_Color", Target = color });
+        content.Children.Add(color);
+        content.Children.Add(save);
+        var dialog = new Window
+        {
+            Owner = this, Title = board is null ? "New pinboard" : "Edit pinboard",
+            Content = content, Width = 320, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        FluentAppearance.AttachDialog(dialog);
+        FluentAppearance.StyleTextField(name);
+        save.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(name.Text)) dialog.DialogResult = true; };
+        dialog.Loaded += (_, _) => { name.Focus(); name.SelectAll(); };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        var newName = name.Text;
+        var newColor = (string)color.SelectedItem;
+        await RunBoardChange(() =>
+        {
+            var id = current.SaveBoard(board?.Id, newName, newColor);
+            if (id is not { } saved)
+                throw new InvalidOperationException("Pinboard could not be saved.");
+
+            if (clips.Length > 0)
+                current.Pin(saved, clips);
+            return saved;
+        });
+    }
+
+    private async Task RunBoardChange(Func<Guid?> change, Func<string>? message = null)
+    {
+        try
+        {
+            var board = await Task.Run(change);
+            await LoadBoards(board);
+            await RefreshResults();
+            if (message is not null)
+                Status.Text = message();
+        }
+        catch (InvalidOperationException)
+        {
+            Status.Text = "The pinboard change could not be saved.";
+        }
+    }
+
+    private static void AddMenuItem(ItemsControl menu, string title, Func<Task> action, bool enabled = true,
+        string? glyph = null)
+    {
+        var item = new MenuItem { Header = title, IsEnabled = enabled };
+        if (glyph is not null)
+            item.Icon = MenuIcon(glyph);
+        item.Click += async (_, _) => await action();
+        menu.Items.Add(item);
+    }
+
+    private static TextBlock MenuIcon(string glyph) => new()
+    {
+        Text = glyph, FontSize = 14, FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons"),
+    };
+
+    private static void OpenMenu(FrameworkElement target, ContextMenu menu, PlacementMode position = PlacementMode.Bottom)
+    {
+        if (target.TryFindResource("FluentContextMenu") is Style style)
+            menu.Style = style;
+
+        // Popup content uses its own visual tree. Carry the current rack palette into it.
+        foreach (var key in new[] { "FluentMenuSurface", "FluentMenuShadow", "FluentMenuHover", "FluentText",
+                     "FluentSecondary", "FluentStroke", "FluentAccent" })
+        {
+            if (target.TryFindResource(key) is { } value)
+                menu.Resources[key] = value;
+        }
+        menu.PlacementTarget = target;
+        menu.Placement = position;
+        menu.Opened += (_, _) =>
+        {
+            menu.ApplyTemplate();
+            if (menu.Template?.FindName("MenuFlyout", menu) is Border flyout)
+                AnimateMenu(flyout, TranslateTransform.YProperty, position == PlacementMode.Top ? 6 : -6);
+        };
+        menu.AddHandler(MenuItem.SubmenuOpenedEvent, new RoutedEventHandler((_, e) =>
+        {
+            if (e.OriginalSource is MenuItem item && item.Template?.FindName("SubmenuFlyout", item) is Border flyout)
+                AnimateMenu(flyout, TranslateTransform.XProperty, -6);
+        }));
+        menu.IsOpen = true;
+    }
+
+    private static void AnimateMenu(Border surface, DependencyProperty axis, double offset)
+    {
+        if (!SystemParameters.ClientAreaAnimation || !SystemParameters.MenuAnimation)
+            return;
+
+        var slide = new TranslateTransform();
+        surface.RenderTransform = slide;
+        var movement = new DoubleAnimation(offset, 0, TimeSpan.FromMilliseconds(135))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop,
+        };
+        slide.BeginAnimation(axis, movement);
+        surface.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(100))
+        {
+            FillBehavior = FillBehavior.Stop,
+        });
+    }
+
+    private sealed record BoardChoice(Guid? Id, string Name, string Color);
+}
