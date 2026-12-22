@@ -6,6 +6,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="FluentMenus.xaml" />
+                <ResourceDictionary Source="FluentFilters.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="ClickableCursor" TargetType="FrameworkElement">
                 <Setter Property="Cursor" Value="Hand" />

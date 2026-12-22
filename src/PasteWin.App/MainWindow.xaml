@@ -215,14 +215,18 @@
 
                 <StackPanel x:Name="Filters" DockPanel.Dock="Top" Visibility="Collapsed"
                             Orientation="Horizontal" Margin="0,0,0,8">
-                    <TextBlock Text="Source" Foreground="{DynamicResource FluentSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBox x:Name="SourceFilter" Width="125" Margin="0,0,12,0" MaxLength="128"
+                    <Label Content="_Source" Target="{Binding ElementName=SourceFilter}" Padding="0"
+                           Foreground="{DynamicResource FluentSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="SourceFilter" Width="144" Margin="0,0,16,0" MaxLength="128"
+                             Style="{StaticResource FluentFilterTextBox}"
                              AutomationProperties.Name="Source application" ToolTip="Source application, for example notepad.exe"
                              TextChanged="QueryChanged" />
-                    <TextBlock Text="Since" Foreground="{DynamicResource FluentSecondary}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <DatePicker x:Name="SinceFilter" Width="132" AutomationProperties.Name="Copied on or after"
+                    <Label Content="S_ince" Target="{Binding ElementName=SinceFilter}" Padding="0"
+                           Foreground="{DynamicResource FluentSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <DatePicker x:Name="SinceFilter" Width="152" Margin="0,0,8,0" SelectedDateFormat="Short"
+                                Style="{StaticResource FluentFilterDatePicker}" AutomationProperties.Name="Copied on or after"
                                 SelectedDateChanged="QueryChanged" />
-                    <Button Content="Clear filters" Click="ClearFiltersClick" Style="{StaticResource RackButton}" />
+                    <Button Content="Clear filters" Height="32" Click="ClearFiltersClick" Style="{StaticResource RackButton}" />
                 </StackPanel>
 
                 <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="2,6,2,0" MinHeight="18"
