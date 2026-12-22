@@ -22,7 +22,16 @@ public partial class MainWindow
     private const int ToolWindow = 0x00000080;
     private const int AppWindow = 0x00040000;
     private const int HorizontalMouseWheel = 0x020E;
+    private const int MouseLowLevel = 14;
+    private const uint RootWindow = 2;
+    private const int LeftButtonDown = 0x0201;
+    private const int RightButtonDown = 0x0204;
+    private const int MiddleButtonDown = 0x0207;
+    private const int ExtraButtonDown = 0x020B;
+    private readonly MouseHookCallback outsideClickCallback;
+    private nint outsideClickHook;
     private bool dismissingRack;
+    private bool returnFocusAfterDismissal;
     private nint rackReturnWindow;
     private nint slidingRack;
     private int rackLeft;
@@ -56,8 +65,10 @@ public partial class MainWindow
         }
 
         dismissingRack = false;
+        returnFocusAfterDismissal = false;
         Topmost = true;
         Show();
+        StartWatchingOutsideClicks();
         ActivateRack(handle);
         AnimateRack(handle, rackRestingTop, 240);
     }
@@ -65,31 +76,39 @@ public partial class MainWindow
     private void ActivateRack(nint handle)
     {
         Activate();
-        var foreground = GetForegroundWindow();
-        if (foreground != handle)
-        {
-            uint rackThread = GetCurrentThreadId();
-            uint foregroundThread = GetWindowThreadProcessId(foreground, 0);
-            if (foregroundThread != 0 && foregroundThread != rackThread &&
-                AttachThreadInput(rackThread, foregroundThread, true))
-            {
-                try
-                {
-                    SetForegroundWindow(handle);
-                }
-                finally
-                {
-                    AttachThreadInput(rackThread, foregroundThread, false);
-                }
-            }
-        }
-
+        BringWindowToForeground(handle);
         FocusSelectedClip();
     }
 
-    private void DismissRack()
+    private static void BringWindowToForeground(nint handle)
     {
-        if (dismissingRack || !IsVisible || WindowState == WindowState.Minimized)
+        var foreground = GetForegroundWindow();
+        if (foreground == handle || SetForegroundWindow(handle))
+            return;
+
+        uint currentThread = GetCurrentThreadId();
+        uint foregroundThread = GetWindowThreadProcessId(foreground, 0);
+        if (foregroundThread == 0 || foregroundThread == currentThread ||
+            !AttachThreadInput(currentThread, foregroundThread, true))
+            return;
+
+        try
+        {
+            SetForegroundWindow(handle);
+        }
+        finally
+        {
+            AttachThreadInput(currentThread, foregroundThread, false);
+        }
+    }
+
+    private void DismissRack(bool returnFocus = true)
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
+            return;
+
+        returnFocusAfterDismissal |= returnFocus;
+        if (dismissingRack)
             return;
 
         dismissingRack = true;
@@ -150,22 +169,59 @@ public partial class MainWindow
     {
         if (!dismissingRack)
             return;
+        StopWatchingOutsideClicks();
         if (IsVisible)
         {
-            var handle = new WindowInteropHelper(this).Handle;
-            if (GetForegroundWindow() == handle)
+            if (returnFocusAfterDismissal)
                 RestoreRackFocus();
             Hide();
             Topmost = false;
         }
         dismissingRack = false;
+        returnFocusAfterDismissal = false;
         rackReturnWindow = 0;
     }
 
     private void RestoreRackFocus()
     {
         if (rackReturnWindow != 0 && IsWindowVisible(rackReturnWindow) && !IsIconic(rackReturnWindow))
-            SetForegroundWindow(rackReturnWindow);
+            BringWindowToForeground(rackReturnWindow);
+    }
+
+    private void StartWatchingOutsideClicks()
+    {
+        if (outsideClickHook == 0)
+            outsideClickHook = SetWindowsHookEx(MouseLowLevel, outsideClickCallback, GetModuleHandle(null), 0);
+    }
+
+    private void StopWatchingOutsideClicks()
+    {
+        if (outsideClickHook == 0)
+            return;
+
+        UnhookWindowsHookEx(outsideClickHook);
+        outsideClickHook = 0;
+    }
+
+    private nint OnRackMouse(int code, nint message, nint data)
+    {
+        // The first two fields of MSLLHOOKSTRUCT are the screen coordinates.
+        if (code == 0 && message.ToInt32() is LeftButtonDown or RightButtonDown or MiddleButtonDown or ExtraButtonDown)
+        {
+            var point = new ScreenPoint(Marshal.ReadInt32(data), Marshal.ReadInt32(data, sizeof(int)));
+            var clicked = GetAncestor(WindowFromPoint(point), RootWindow);
+            var handle = new WindowInteropHelper(this).Handle;
+            if (handle != 0 && !RackOwnsWindow(handle, clicked))
+            {
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+                {
+                    if (!OwnedWindows.Cast<Window>().Any(window => window.IsVisible))
+                        DismissRack();
+                });
+            }
+        }
+
+        return CallNextHookEx(outsideClickHook, code, message, data);
     }
 
     private void OnRackDeactivated(object? sender, EventArgs e)
@@ -174,7 +230,7 @@ public partial class MainWindow
         {
             var handle = new WindowInteropHelper(this).Handle;
             if (handle != 0 && !RackOwnsWindow(handle, GetForegroundWindow()))
-                DismissRack();
+                DismissRack(returnFocus: false);
         });
     }
 
@@ -357,6 +413,33 @@ public partial class MainWindow
 
     [DllImport("user32.dll")]
     private static extern nint GetWindow(nint hwnd, uint command);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct ScreenPoint(int x, int y)
+    {
+        public readonly int X = x;
+        public readonly int Y = y;
+    }
+
+    private delegate nint MouseHookCallback(int code, nint message, nint data);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowsHookExW")]
+    private static extern nint SetWindowsHookEx(int kind, MouseHookCallback callback, nint module, uint threadId);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWindowsHookEx(nint hook);
+
+    [DllImport("user32.dll")]
+    private static extern nint CallNextHookEx(nint hook, int code, nint message, nint data);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint GetModuleHandle(string? name);
+
+    [DllImport("user32.dll")]
+    private static extern nint WindowFromPoint(ScreenPoint point);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint hwnd, uint flags);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLong(nint hwnd, int index);

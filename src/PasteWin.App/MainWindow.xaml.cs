@@ -25,6 +25,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        outsideClickCallback = OnRackMouse;
         refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         InitializeComponent();
         copySound.Open(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "copy-beep.mp3")));
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
             Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
             SystemParameters.StaticPropertyChanged -= OnSystemParameterChanged;
             StopRackAnimation();
+            StopWatchingOutsideClicks();
             StopScrollAnimation();
             refresh.Stop();
             monitor?.Dispose();
