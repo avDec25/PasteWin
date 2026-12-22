@@ -566,10 +566,15 @@ public partial class MainWindow : Window
 
         var swatch = new System.Windows.Controls.Border
         {
-            Height = 28, Margin = new Thickness(0, 0, 0, 8),
+            Height = 88,
+            Margin = new Thickness(0, 0, 0, 12),
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            SnapsToDevicePixels = true,
             Background = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb((byte)(color >> 16), (byte)(color >> 8), (byte)color)),
         };
+        swatch.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "FluentStroke");
         System.Windows.Automation.AutomationProperties.SetName(swatch, $"Color #{color:X6}");
         System.Windows.Controls.DockPanel.SetDock(swatch, System.Windows.Controls.Dock.Top);
         layout.Children.Add(swatch);
