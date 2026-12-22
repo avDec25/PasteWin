@@ -7,11 +7,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\PasteWin.ico" />
     <None Update="Assets\copy-beep.mp3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <ApplicationIcon>Assets\PasteWin.ico</ApplicationIcon>
     <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>

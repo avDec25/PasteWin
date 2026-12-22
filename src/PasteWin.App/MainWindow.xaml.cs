@@ -33,6 +33,7 @@ public partial class MainWindow : Window
         {
             RefreshAppearance();
             var handle = new WindowInteropHelper(this).Handle;
+            ExcludeRackFromTaskSwitching(handle);
             HwndSource.FromHwnd(handle)?.AddHook(RackWindowMessage);
         };
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnWindowsPreferenceChanged;
@@ -42,12 +43,12 @@ public partial class MainWindow : Window
             refresh.Stop();
             await RefreshResults();
         };
-        Loaded += async (_, _) => await OpenLibrary();
-        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) StopScrollAnimation(); };
+        Deactivated += OnRackDeactivated;
         Closed += (_, _) =>
         {
             Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
             SystemParameters.StaticPropertyChanged -= OnSystemParameterChanged;
+            StopRackAnimation();
             StopScrollAnimation();
             refresh.Stop();
             monitor?.Dispose();
@@ -66,7 +67,7 @@ public partial class MainWindow : Window
 
     private void RefreshAppearance() => FluentAppearance.Refresh(this, FluentAppearance.Material.Acrylic);
 
-    private async Task OpenLibrary()
+    internal async Task OpenLibrary()
     {
         try
         {
@@ -83,7 +84,11 @@ public partial class MainWindow : Window
             capture = new TextCapture(new CapturePolicy(false, []), opened, TimeProvider.System);
             restoreCapture?.Invoke();
             monitor = new ClipboardMonitor(capture,
-                () => Dispatcher.BeginInvoke(QueueRefresh),
+                () => Dispatcher.BeginInvoke(() =>
+                {
+                    PlayCopySound();
+                    QueueRefresh();
+                }),
                 () => Dispatcher.BeginInvoke(() => Status.Text = "A clipboard update could not be saved."));
             await LoadBoards();
             await RefreshResults();
@@ -131,11 +136,14 @@ public partial class MainWindow : Window
             if (version != searchVersion)
                 return;
 
+            bool clipsHadFocus = Results.IsKeyboardFocusWithin;
             var selected = Results.SelectedItems.Cast<HistoryEntry>().Select(entry => entry.Id).ToHashSet();
             StopScrollAnimation();
             Results.ItemsSource = rows;
             foreach (var entry in rows.Where(entry => selected.Contains(entry.Id)))
                 Results.SelectedItems.Add(entry);
+            if (clipsHadFocus && IsActive && !dismissingRack)
+                FocusSelectedClip();
 
             if (rows.Count == 0)
                 Status.Text = query.Length != 0 ? "No matching clips." :
@@ -149,7 +157,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CopySelected(IEnumerable<HistoryEntry> selection, bool plainText = false)
+    private async Task CopySelected(IEnumerable<HistoryEntry> selection, bool plainText = false, bool dismissOnSuccess = false)
     {
         if (library is not { } current)
             return;
@@ -230,7 +238,11 @@ public partial class MainWindow : Window
             };
 
             if (result == ClipboardWriteResult.Copied)
+            {
                 PlayCopySound();
+                if (dismissOnSuccess && IsActive)
+                    DismissRack();
+            }
         }
         catch (Exception error) when (error is InvalidOperationException or TypeInitializationException)
         {
@@ -289,6 +301,28 @@ public partial class MainWindow : Window
             await CopySelected([entry]);
     }
 
+    private void FocusSelectedClip()
+    {
+        if (Results.Items.Count == 0)
+        {
+            Results.Focus();
+            return;
+        }
+
+        if (Results.SelectedIndex < 0)
+            Results.SelectedIndex = 0;
+        FocusClipAt(Results.SelectedIndex);
+    }
+
+    private void FocusClipAt(int index)
+    {
+        var clip = Results.Items[index];
+        Results.ScrollIntoView(clip);
+        Results.UpdateLayout();
+        if (Results.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement card)
+            card.Focus();
+    }
+
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Results.IsKeyboardFocusWithin &&
@@ -300,12 +334,25 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape && !BoardFilter.IsDropDownOpen && !SinceFilter.IsDropDownOpen)
         {
-            WindowState = WindowState.Minimized;
+            DismissRack();
         }
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         {
             Query.Focus();
             Query.SelectAll();
+        }
+        else if (e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None && Query.IsKeyboardFocusWithin &&
+                 Results.Items.Count > 0)
+        {
+            FocusSelectedClip();
+        }
+        else if ((e.Key is Key.Left or Key.Right or Key.Up or Key.Down) && Keyboard.Modifiers == ModifierKeys.None &&
+                 Results.IsKeyboardFocusWithin && Results.Items.Count > 0)
+        {
+            int step = e.Key is Key.Left or Key.Up ? -1 : 1;
+            int index = Results.SelectedIndex < 0 ? 0 : Math.Clamp(Results.SelectedIndex + step, 0, Results.Items.Count - 1);
+            Results.SelectedIndex = index;
+            FocusClipAt(index);
         }
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key >= Key.D1 && e.Key <= Key.D9)
         {
@@ -315,7 +362,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Enter && Results.IsKeyboardFocusWithin)
         {
             e.Handled = true;
-            await CopySelected(SelectedInOrder());
+            await CopySelected(SelectedInOrder(), dismissOnSuccess: true);
         }
         else if (e.Key == Key.F2)
         {
@@ -389,19 +436,20 @@ public partial class MainWindow : Window
 
             var editor = new System.Windows.Controls.TextBox
             {
-                Text = value, Margin = new Thickness(10), AcceptsReturn = !rename,
+                Text = value, Padding = new Thickness(8), AcceptsReturn = !rename,
                 IsReadOnly = preview,
                 TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = rename ? System.Windows.Controls.ScrollBarVisibility.Disabled
+                    : System.Windows.Controls.ScrollBarVisibility.Auto,
                 MaxLength = rename ? 256 : CapturePolicy.MaxTextBytes / 2 - 1,
             };
-            var save = new System.Windows.Controls.Button
-            {
-                Content = preview ? "Close" : "Save", Margin = new Thickness(10),
-                IsDefault = rename || preview, IsCancel = preview,
-            };
-            var layout = new System.Windows.Controls.DockPanel();
-            System.Windows.Controls.DockPanel.SetDock(save, System.Windows.Controls.Dock.Bottom);
-            layout.Children.Add(save);
+            var action = CreateDialogButton(preview ? "Close" : "Save", primary: !preview);
+            action.IsDefault = rename || preview;
+            action.IsCancel = preview;
+            var footer = CreateDialogFooter(action, showCancel: !preview);
+            var layout = new System.Windows.Controls.DockPanel { Margin = new Thickness(16) };
+            System.Windows.Controls.DockPanel.SetDock(footer, System.Windows.Controls.Dock.Bottom);
+            layout.Children.Add(footer);
             if (preview && content?.Paths is null)
                 AddPreviewAdornment(layout, value);
             layout.Children.Add(editor);

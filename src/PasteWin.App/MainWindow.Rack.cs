@@ -6,7 +6,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using Button = System.Windows.Controls.Button;
 using ContextMenu = System.Windows.Controls.ContextMenu;
 using Forms = System.Windows.Forms;
@@ -18,41 +17,184 @@ public partial class MainWindow
     private const uint NoSize = 0x0001;
     private const uint NoZOrder = 0x0004;
     private const uint NoActivate = 0x0010;
+    private const uint OwnerWindow = 4;
+    private const int ExtendedStyle = -20;
+    private const int ToolWindow = 0x00000080;
+    private const int AppWindow = 0x00040000;
     private const int HorizontalMouseWheel = 0x020E;
+    private bool dismissingRack;
+    private nint rackReturnWindow;
+    private nint slidingRack;
+    private int rackLeft;
+    private int rackTop;
+    private int rackRestingTop;
+    private int rackHiddenTop;
+    private int slideStartTop;
+    private int slideEndTop;
+    private long slideStarted;
+    private int slideDuration;
     private ScrollViewer? animatedScroll;
     private double scrollStart;
     private double scrollTarget;
     private long scrollStarted;
 
-    internal void ShowRack()
+    internal void ShowRack(nint previousWindow)
     {
-        bool animate = !IsVisible || WindowState == WindowState.Minimized;
         var handle = new WindowInteropHelper(this).EnsureHandle();
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
+        var foreground = GetForegroundWindow();
+        if (foreground != handle && RackOwnsWindow(handle, foreground))
+            return;
 
-        PositionRack(handle);
-        Show();
-        Activate();
+        if (previousWindow != 0 && !RackOwnsWindow(handle, previousWindow))
+            rackReturnWindow = previousWindow;
 
-        if (!animate || !SystemParameters.ClientAreaAnimation)
+        bool wasHidden = !IsVisible || WindowState == WindowState.Minimized;
+        if (wasHidden)
         {
-            RackSlide.BeginAnimation(TranslateTransform.YProperty, null);
-            RackSurface.BeginAnimation(OpacityProperty, null);
-            RackSurface.Opacity = 1;
+            PositionRack(handle);
+            WindowState = WindowState.Normal;
+        }
+
+        dismissingRack = false;
+        Topmost = true;
+        Show();
+        ActivateRack(handle);
+        AnimateRack(handle, rackRestingTop, 240);
+    }
+
+    private void ActivateRack(nint handle)
+    {
+        Activate();
+        var foreground = GetForegroundWindow();
+        if (foreground != handle)
+        {
+            uint rackThread = GetCurrentThreadId();
+            uint foregroundThread = GetWindowThreadProcessId(foreground, 0);
+            if (foregroundThread != 0 && foregroundThread != rackThread &&
+                AttachThreadInput(rackThread, foregroundThread, true))
+            {
+                try
+                {
+                    SetForegroundWindow(handle);
+                }
+                finally
+                {
+                    AttachThreadInput(rackThread, foregroundThread, false);
+                }
+            }
+        }
+
+        FocusSelectedClip();
+    }
+
+    private void DismissRack()
+    {
+        if (dismissingRack || !IsVisible || WindowState == WindowState.Minimized)
+            return;
+
+        dismissingRack = true;
+        StopScrollAnimation();
+        AnimateRack(new WindowInteropHelper(this).Handle, rackHiddenTop, 180);
+    }
+
+    private void AnimateRack(nint handle, int destination, int milliseconds)
+    {
+        StopRackAnimation();
+        if (!SystemParameters.ClientAreaAnimation || rackTop == destination)
+        {
+            if (!dismissingRack)
+                MoveRack(handle, destination);
+            FinishRackDismissal();
             return;
         }
 
-        var motion = new DoubleAnimation(Height, 0, TimeSpan.FromMilliseconds(240))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        RackSlide.BeginAnimation(TranslateTransform.YProperty, motion);
-        RackSurface.BeginAnimation(OpacityProperty,
-            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+        slidingRack = handle;
+        slideStartTop = rackTop;
+        slideEndTop = destination;
+        slideStarted = Stopwatch.GetTimestamp();
+        slideDuration = milliseconds;
+        CompositionTarget.Rendering += AdvanceRackAnimation;
     }
 
-    private static void PositionRack(nint handle)
+    private void AdvanceRackAnimation(object? sender, EventArgs e)
+    {
+        double progress = Math.Min(1, Stopwatch.GetElapsedTime(slideStarted).TotalMilliseconds / slideDuration);
+        double easing = dismissingRack ? Math.Pow(progress, 3) : 1 - Math.Pow(1 - progress, 3);
+        int top = slideStartTop + (int)Math.Round((slideEndTop - slideStartTop) * easing);
+        if (top != rackTop)
+            MoveRack(slidingRack, top);
+        if (progress < 1)
+            return;
+
+        StopRackAnimation();
+        FinishRackDismissal();
+    }
+
+    private void StopRackAnimation()
+    {
+        if (slidingRack == 0)
+            return;
+
+        CompositionTarget.Rendering -= AdvanceRackAnimation;
+        slidingRack = 0;
+    }
+
+    private void MoveRack(nint handle, int top)
+    {
+        // Move the HWND so DWM moves the backdrop and frame with the WPF content.
+        if (SetWindowPos(handle, 0, rackLeft, top, 0, 0, NoSize | NoZOrder | NoActivate))
+            rackTop = top;
+    }
+
+    private void FinishRackDismissal()
+    {
+        if (!dismissingRack)
+            return;
+        if (IsVisible)
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            if (GetForegroundWindow() == handle)
+                RestoreRackFocus();
+            Hide();
+            Topmost = false;
+        }
+        dismissingRack = false;
+        rackReturnWindow = 0;
+    }
+
+    private void RestoreRackFocus()
+    {
+        if (rackReturnWindow != 0 && IsWindowVisible(rackReturnWindow) && !IsIconic(rackReturnWindow))
+            SetForegroundWindow(rackReturnWindow);
+    }
+
+    private void OnRackDeactivated(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            if (handle != 0 && !RackOwnsWindow(handle, GetForegroundWindow()))
+                DismissRack();
+        });
+    }
+
+    private static bool RackOwnsWindow(nint handle, nint candidate)
+    {
+        for (var window = candidate; window != 0; window = GetWindow(window, OwnerWindow))
+        {
+            if (window == handle)
+                return true;
+        }
+        return false;
+    }
+
+    private static void ExcludeRackFromTaskSwitching(nint handle)
+    {
+        int style = GetWindowLong(handle, ExtendedStyle);
+        SetWindowLong(handle, ExtendedStyle, (style | ToolWindow) & ~AppWindow);
+    }
+
+    private void PositionRack(nint handle)
     {
         var screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
         var work = screen.WorkingArea;
@@ -64,8 +206,11 @@ public partial class MainWindow
         var taskbarGap = (int)Math.Round(5 * scale);
         var width = Math.Max(1, Math.Min(work.Width - 2 * margin, (int)Math.Round(960 * scale)));
         var height = Math.Max(1, Math.Min(work.Height - 2 * margin, (int)Math.Round(296 * scale)));
-        SetWindowPos(handle, 0, work.Left + (work.Width - width) / 2, work.Bottom - height - taskbarGap,
-            width, height, NoZOrder | NoActivate);
+        rackLeft = work.Left + (work.Width - width) / 2;
+        rackRestingTop = work.Bottom - height - taskbarGap;
+        rackHiddenTop = screen.Bounds.Bottom - 1;
+        rackTop = SystemParameters.ClientAreaAnimation ? rackHiddenTop : rackRestingTop;
+        SetWindowPos(handle, 0, rackLeft, rackTop, width, height, NoZOrder | NoActivate);
     }
 
     private void RackActionsClick(object sender, RoutedEventArgs e)
@@ -113,7 +258,7 @@ public partial class MainWindow
         SinceFilter.SelectedDate = null;
     }
 
-    private void MinimizeRack(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void HideRackClick(object sender, RoutedEventArgs e) => DismissRack();
 
     private void CloseRack(object sender, RoutedEventArgs e) => Close();
 
@@ -188,6 +333,36 @@ public partial class MainWindow
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    internal static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hwnd, nint processId);
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint thread, uint targetThread, bool attach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(nint hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindow(nint hwnd, uint command);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(nint hwnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong(nint hwnd, int index, int value);
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);

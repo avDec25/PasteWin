@@ -7,10 +7,12 @@ namespace PasteWin.App;
 public partial class App : System.Windows.Application
 {
     private Forms.NotifyIcon? tray;
+    private Icon? trayIcon;
     private Forms.ContextMenuStrip? trayMenu;
+    private RackShortcut? rackShortcut;
     private readonly System.Windows.Threading.DispatcherTimer resumeTimer = new();
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         Console.CancelKeyPress += OnConsoleCancel;
@@ -18,29 +20,29 @@ public partial class App : System.Windows.Application
         var panel = new MainWindow();
         MainWindow = panel;
 
+        rackShortcut = new RackShortcut(Dispatcher, ShowPanel);
         trayMenu = new Forms.ContextMenuStrip();
-        trayMenu.Items.Add("Open PasteWin", null, (_, _) => ShowPanel());
         trayMenu.Items.Add("Pause for 15 minutes", null, (_, _) => PauseFor(panel, TimeSpan.FromMinutes(15)));
         trayMenu.Items.Add("Pause until resumed", null, (_, _) => PauseFor(panel, null));
         trayMenu.Items.Add("Resume capture", null, (_, _) => Resume(panel));
         resumeTimer.Tick += (_, _) => Resume(panel);
         trayMenu.Items.Add("Quit", null, (_, _) => Shutdown());
+        using (var stream = GetResourceStream(new Uri("Assets/PasteWin.ico", UriKind.Relative)).Stream)
+            trayIcon = new Icon(stream);
         tray = new Forms.NotifyIcon
         {
-            Icon = SystemIcons.Application,
-            Text = "PasteWin",
+            Icon = trayIcon,
+            Text = rackShortcut.IsRegistered ? "PasteWin (Ctrl+Win)" : "PasteWin: Ctrl+Win unavailable",
             ContextMenuStrip = trayMenu,
             Visible = true,
         };
-        tray.DoubleClick += (_, _) => ShowPanel();
-
-        ShowPanel();
+        await panel.OpenLibrary();
     }
 
-    private void ShowPanel()
+    private void ShowPanel(nint previousWindow)
     {
         if (MainWindow is MainWindow rack)
-            rack.ShowRack();
+            rack.ShowRack(previousWindow);
     }
 
     private void PauseFor(MainWindow panel, TimeSpan? duration)
@@ -62,7 +64,7 @@ public partial class App : System.Windows.Application
         resumeTimer.Stop();
         panel.ResumeCapture();
         if (tray is not null)
-            tray.Text = "PasteWin";
+            tray.Text = rackShortcut?.IsRegistered == true ? "PasteWin (Ctrl+Win)" : "PasteWin: Ctrl+Win unavailable";
     }
 
     private void OnConsoleCancel(object? sender, ConsoleCancelEventArgs e)
@@ -78,8 +80,10 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         Console.CancelKeyPress -= OnConsoleCancel;
+        rackShortcut?.Dispose();
         resumeTimer.Stop();
         tray?.Dispose();
+        trayIcon?.Dispose();
         trayMenu?.Dispose();
         base.OnExit(e);
     }
