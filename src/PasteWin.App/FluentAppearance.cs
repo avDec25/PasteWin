@@ -20,7 +20,6 @@ internal static class FluentAppearance
 
     internal enum Material
     {
-        Mica = 2,
         Acrylic = 3,
     }
 
@@ -67,11 +66,12 @@ internal static class FluentAppearance
         else
         {
             colors["FluentBase"] = Brush(dark ? "#202124" : "#EFF2F6");
-            colors["FluentSurface"] = active && material == Material.Acrylic
-                ? Brush(dark ? "#4020242B" : "#3BEAF1FA")
-                : active ? Brushes.Transparent : colors["FluentBase"];
+            bool acrylic = active && material == Material.Acrylic;
+            colors["FluentSurface"] = active ? Brushes.Transparent : colors["FluentBase"];
             colors["FluentRackStroke"] = Brush(dark ? "#36FFFFFF" : "#30000000");
-            colors["FluentToolbar"] = Brush(dark ? "#30FFFFFF" : "#80FFFFFF");
+            colors["FluentToolbar"] = acrylic
+                ? Brush(dark ? "#18FFFFFF" : "#40FFFFFF")
+                : Brush(dark ? "#30FFFFFF" : "#80FFFFFF");
             colors["FluentSearch"] = Brush(dark ? "#25272B" : "#F7F9FC");
             colors["FluentSearchHover"] = Brush(dark ? "#2D3035" : "#FFFFFF");
             colors["FluentSearchStroke"] = Brush(dark ? "#64676D" : "#BFC7D2");
@@ -84,11 +84,11 @@ internal static class FluentAppearance
             colors["FluentHover"] = Brush(dark ? "#383838" : "#F5F5F5");
             colors["FluentPressed"] = Brush(dark ? "#414141" : "#EAEAEA");
             colors["FluentSelected"] = Brush(dark ? "#253640" : "#EAF5FC");
-            colors["FluentCard"] = active && material == Material.Acrylic
-                ? Brush(dark ? "#B32D2D2D" : "#ADFFFFFF") : colors["FluentControl"];
-            colors["FluentCardHover"] = active && material == Material.Acrylic
+            colors["FluentCard"] = acrylic
+                ? Brush(dark ? "#902D2D2D" : "#8CFFFFFF") : colors["FluentControl"];
+            colors["FluentCardHover"] = acrylic
                 ? Brush(dark ? "#CC383838" : "#D0FFFFFF") : colors["FluentHover"];
-            colors["FluentCardSelected"] = active && material == Material.Acrylic
+            colors["FluentCardSelected"] = acrylic
                 ? Brush(dark ? "#D9253640" : "#D9EAF5FC") : colors["FluentSelected"];
             colors["FluentStroke"] = Brush(dark ? "#505050" : "#D0D0D0");
             colors["FluentText"] = Brush(dark ? "#F5F5F5" : "#1A1A1A");
@@ -108,8 +108,9 @@ internal static class FluentAppearance
 
     public static void AttachDialog(Window dialog)
     {
-        Refresh(dialog, Material.Mica);
-        dialog.SourceInitialized += (_, _) => Refresh(dialog, Material.Mica);
+        dialog.ShowInTaskbar = false;
+        Refresh(dialog, Material.Acrylic);
+        dialog.SourceInitialized += (_, _) => Refresh(dialog, Material.Acrylic);
     }
 
     public static void StyleTextField(System.Windows.Controls.TextBox box)

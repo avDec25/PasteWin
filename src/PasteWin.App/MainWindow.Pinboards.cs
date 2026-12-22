@@ -137,19 +137,25 @@ public partial class MainWindow
         if (library is not { } current)
             return;
 
-        var name = new TextBox { Text = board?.Name ?? "", MaxLength = 64, Margin = new Thickness(0, 4, 0, 8) };
+        var name = new TextBox
+        {
+            Text = board?.Name ?? "", MaxLength = 64,
+            Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 4, 0, 8),
+        };
         var color = new ComboBox
         {
+            Style = (Style)FindResource("FluentPicker"), Height = 32,
             ItemsSource = new[] { "Gray", "Blue", "Green", "Orange", "Purple" },
-            SelectedItem = board?.Color ?? "Gray", Margin = new Thickness(0, 4, 0, 8),
+            SelectedItem = board?.Color ?? "Gray", Margin = new Thickness(0, 4, 0, 0),
         };
-        var save = new Button { Content = "Save", IsDefault = true, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
-        var content = new StackPanel { Margin = new Thickness(12) };
-        content.Children.Add(new Label { Content = "_Name", Target = name });
+        var save = CreateDialogButton("Save", primary: true);
+        save.IsDefault = true;
+        var content = new StackPanel { Margin = new Thickness(16) };
+        content.Children.Add(new Label { Content = "_Name", Target = name, Padding = new Thickness(0) });
         content.Children.Add(name);
-        content.Children.Add(new Label { Content = "_Color", Target = color });
+        content.Children.Add(new Label { Content = "_Color", Target = color, Padding = new Thickness(0) });
         content.Children.Add(color);
-        content.Children.Add(save);
+        content.Children.Add(CreateDialogFooter(save, showCancel: true));
         var dialog = new Window
         {
             Owner = this, Title = board is null ? "New pinboard" : "Edit pinboard",

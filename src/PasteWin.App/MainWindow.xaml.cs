@@ -462,7 +462,7 @@ public partial class MainWindow : Window
             FluentAppearance.AttachDialog(dialog);
             FluentAppearance.StyleTextField(editor);
             if (!preview)
-                save.Click += (_, _) => dialog.DialogResult = true;
+                action.Click += (_, _) => dialog.DialogResult = true;
             dialog.Loaded += (_, _) => { editor.Focus(); editor.SelectAll(); };
             if (dialog.ShowDialog() != true || preview)
                 return;
@@ -485,16 +485,53 @@ public partial class MainWindow : Window
         }
     }
 
+    private System.Windows.Controls.Button CreateDialogButton(string label, bool primary = false)
+    {
+        var button = new System.Windows.Controls.Button
+        {
+            Content = label,
+            Style = (Style)FindResource("RackButton"),
+            Height = 32,
+            MinWidth = 76,
+        };
+        if (primary)
+        {
+            button.Tag = "Primary";
+            button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "FluentPrimary");
+            button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "FluentOnPrimary");
+            button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "FluentPrimary");
+        }
+        return button;
+    }
+
+    private System.Windows.Controls.StackPanel CreateDialogFooter(System.Windows.Controls.Button action, bool showCancel)
+    {
+        var footer = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0),
+        };
+        if (showCancel)
+        {
+            var cancel = CreateDialogButton("Cancel");
+            cancel.IsCancel = true;
+            cancel.Margin = new Thickness(0, 0, 8, 0);
+            footer.Children.Add(cancel);
+        }
+        footer.Children.Add(action);
+        return footer;
+    }
+
     private void AddPreviewAdornment(System.Windows.Controls.DockPanel layout, string text)
     {
         var value = text.Trim();
         if (value.Length <= 2048 && Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
         {
-            var button = new System.Windows.Controls.Button
-            {
-                Content = "Open link", Margin = new Thickness(10, 10, 10, 0),
-            };
+            var button = CreateDialogButton("Open link");
+            button.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            button.Margin = new Thickness(0, 0, 0, 8);
             button.Click += (_, _) =>
             {
                 try
@@ -525,7 +562,7 @@ public partial class MainWindow : Window
 
         var swatch = new System.Windows.Controls.Border
         {
-            Height = 28, Margin = new Thickness(10, 10, 10, 0),
+            Height = 28, Margin = new Thickness(0, 0, 0, 8),
             Background = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb((byte)(color >> 16), (byte)(color >> 8), (byte)color)),
         };
