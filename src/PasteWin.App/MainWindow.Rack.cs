@@ -277,7 +277,7 @@ public partial class MainWindow
         var menu = new ContextMenu();
         bool hasSelection = Results.SelectedItem is not null;
         bool isHistory = SelectedBoard.Id is null;
-        AddMenuItem(menu, "Copy as text", () => CopySelected(SelectedInOrder(), plainText: true),
+        AddMenuItem(menu, "Copy as plain text", () => CopySelected(SelectedInOrder(), plainText: true),
             Results.SelectedItems.Count > 0, glyph: "\uE8D2");
         AddMenuItem(menu, "Preview", () => EditSelected(false, preview: true), hasSelection, glyph: "\uE890");
         AddMenuItem(menu, "Rename clip", () => EditSelected(true), hasSelection, glyph: "\uE8AC");

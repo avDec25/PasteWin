@@ -31,7 +31,7 @@ public partial class MainWindow
         bool isText = !entry.IsImage && !entry.IsFileReference;
         AddMenuItem(menu, "Copy", () => CopySelected([entry]), glyph: "\uE8C8");
         if (isText)
-            AddMenuItem(menu, "Copy as text", () => CopySelected([entry], plainText: true), glyph: "\uE8D2");
+            AddMenuItem(menu, "Copy as plain text", () => CopySelected([entry], plainText: true), glyph: "\uE8D2");
 
         AddMenuItem(menu, "Preview", () => EditEntry(entry, rename: false, preview: true), glyph: "\uE890");
         AddMenuItem(menu, "Rename", () => EditEntry(entry, rename: true), glyph: "\uE8AC");
