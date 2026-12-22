@@ -287,7 +287,7 @@ public partial class MainWindow
         {
             DeleteClick(sender, e);
             return Task.CompletedTask;
-        }, hasSelection, glyph: isHistory ? "\uE74D" : "\uE77A");
+        }, hasSelection, glyph: isHistory ? "\uE74D" : "\uE77A", destructive: isHistory);
         menu.Items.Add(new Separator());
         AddBoardActions(menu);
         menu.Items.Add(new Separator());
@@ -305,7 +305,7 @@ public partial class MainWindow
         {
             EraseClick(sender, e);
             return Task.CompletedTask;
-        }, library is not null, glyph: "\uE74D");
+        }, library is not null, glyph: "\uE74D", destructive: true);
         OpenMenu(button, menu, PlacementMode.Top);
     }
 

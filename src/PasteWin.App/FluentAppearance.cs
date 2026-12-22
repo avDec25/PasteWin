@@ -61,6 +61,11 @@ internal static class FluentAppearance
             colors["FluentPrimaryHover"] = SystemColors.HighlightBrush;
             colors["FluentPrimaryPressed"] = SystemColors.HighlightBrush;
             colors["FluentOnPrimary"] = SystemColors.HighlightTextBrush;
+            colors["FluentDanger"] = SystemColors.HighlightBrush;
+            colors["FluentDangerHover"] = SystemColors.HighlightBrush;
+            colors["FluentDangerPressed"] = SystemColors.HighlightBrush;
+            colors["FluentDangerText"] = SystemColors.WindowTextBrush;
+            colors["FluentOnDanger"] = SystemColors.HighlightTextBrush;
             colors["FluentScrollbar"] = SystemColors.WindowTextBrush;
         }
         else
@@ -98,6 +103,11 @@ internal static class FluentAppearance
             colors["FluentPrimaryHover"] = Brush(dark ? "#A4D9FB" : "#115EA3");
             colors["FluentPrimaryPressed"] = Brush(dark ? "#69B5E6" : "#0C4C84");
             colors["FluentOnPrimary"] = Brush(dark ? "#102332" : "#FFFFFF");
+            colors["FluentDanger"] = Brush("#B4232C");
+            colors["FluentDangerHover"] = Brush("#A31B24");
+            colors["FluentDangerPressed"] = Brush("#861720");
+            colors["FluentDangerText"] = Brush(dark ? "#FF9B9D" : "#A31B24");
+            colors["FluentOnDanger"] = Brushes.White;
             colors["FluentScrollbar"] = Brush(dark ? "#929292" : "#797979");
         }
 

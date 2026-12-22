@@ -62,7 +62,7 @@ public partial class MainWindow
             if (entry.BoardId is { } pinnedBoard)
                 AddMenuItem(menu, "Show on pinboard", () => ShowClip(entry.Id, pinnedBoard), glyph: "\uE718");
 
-            AddMenuItem(menu, "Delete from History", () => Delete(entry.Id), glyph: "\uE74D");
+            AddMenuItem(menu, "Delete from History", () => Delete(entry.Id), glyph: "\uE74D", destructive: true);
         }
 
         OpenMenu(card, menu, placement);

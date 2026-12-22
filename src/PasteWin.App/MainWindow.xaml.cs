@@ -7,7 +7,6 @@ using System.Windows.Threading;
 using PasteWin.Core;
 using PasteWin.Storage;
 using PasteWin.Windows;
-using MessageBox = System.Windows.MessageBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace PasteWin.App;
@@ -473,9 +472,8 @@ public partial class MainWindow : Window
 
             var updated = editor.Text;
             var convert = !rename && content?.HasFormatting == true && updated != value;
-            if (convert && MessageBox.Show(this,
-                    "Save the edited clip as plain text and remove its formatting?", "PasteWin",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (convert && !ShowPrompt(this, "Save as plain text?",
+                    "Saving the edited clip will remove its original formatting.", "Save as plain text"))
                 return;
 
             if (await Task.Run(() => current.Edit(entry.Id, rename ? updated : null, rename ? null : updated, convert)))
@@ -489,7 +487,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private System.Windows.Controls.Button CreateDialogButton(string label, bool primary = false)
+    private System.Windows.Controls.Button CreateDialogButton(string label, bool primary = false, bool destructive = false)
     {
         var button = new System.Windows.Controls.Button
         {
@@ -498,17 +496,20 @@ public partial class MainWindow : Window
             Height = 32,
             MinWidth = 76,
         };
-        if (primary)
+        if (primary || destructive)
         {
-            button.Tag = "Primary";
-            button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "FluentPrimary");
-            button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "FluentOnPrimary");
-            button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "FluentPrimary");
+            var background = destructive ? "FluentDanger" : "FluentPrimary";
+            button.Tag = destructive ? "Destructive" : "Primary";
+            button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, background);
+            button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty,
+                destructive ? "FluentOnDanger" : "FluentOnPrimary");
+            button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, background);
         }
         return button;
     }
 
-    private System.Windows.Controls.StackPanel CreateDialogFooter(System.Windows.Controls.Button action, bool showCancel)
+    private System.Windows.Controls.StackPanel CreateDialogFooter(System.Windows.Controls.Button action, bool showCancel,
+        bool cancelIsDefault = false)
     {
         var footer = new System.Windows.Controls.StackPanel
         {
@@ -520,11 +521,57 @@ public partial class MainWindow : Window
         {
             var cancel = CreateDialogButton("Cancel");
             cancel.IsCancel = true;
+            cancel.IsDefault = cancelIsDefault;
             cancel.Margin = new Thickness(0, 0, 8, 0);
             footer.Children.Add(cancel);
         }
         footer.Children.Add(action);
         return footer;
+    }
+
+    private bool ShowPrompt(Window owner, string heading, string message, string? confirmLabel = null,
+        bool destructive = false)
+    {
+        bool confirmation = confirmLabel is not null;
+        var action = CreateDialogButton(confirmLabel ?? "Close", primary: true, destructive: destructive);
+        action.IsDefault = !confirmation;
+        action.IsCancel = !confirmation;
+        var footer = CreateDialogFooter(action, showCancel: confirmation, cancelIsDefault: true);
+        var content = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        content.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = heading,
+            FontSize = 20,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var description = new System.Windows.Controls.TextBlock
+        {
+            Text = message,
+            FontSize = 14,
+            Margin = new Thickness(0, 8, 0, 4),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        description.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "FluentSecondary");
+        content.Children.Add(description);
+        content.Children.Add(footer);
+
+        var dialog = new Window
+        {
+            Owner = owner,
+            Title = "PasteWin",
+            Content = content,
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(dialog, heading);
+        FluentAppearance.AttachDialog(dialog);
+        if (confirmation)
+            action.Click += (_, _) => dialog.DialogResult = true;
+        dialog.Loaded += (_, _) => footer.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        return dialog.ShowDialog() == true;
     }
 
     private void AddPreviewAdornment(System.Windows.Controls.DockPanel layout, string text)
@@ -545,7 +592,8 @@ public partial class MainWindow : Window
                 }
                 catch (System.ComponentModel.Win32Exception)
                 {
-                    MessageBox.Show("Windows could not open the link.", "PasteWin");
+                    ShowPrompt(Window.GetWindow(button) ?? this, "Couldn’t open the link",
+                        "Windows couldn’t open this link in your browser.");
                 }
             };
             System.Windows.Controls.DockPanel.SetDock(button, System.Windows.Controls.Dock.Top);
@@ -593,8 +641,9 @@ public partial class MainWindow : Window
 
     private async void EraseClick(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Erase clipboard history and keep clips saved on pinboards? The system clipboard is unaffected.", "PasteWin",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (ShowPrompt(this, "Erase clipboard history?",
+                "This permanently removes clips stored only in history. Pinboard clips and the current system clipboard are kept.",
+                "Erase history", destructive: true))
             await Delete(null);
     }
 

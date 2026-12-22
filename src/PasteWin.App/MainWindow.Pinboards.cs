@@ -8,7 +8,6 @@ using Button = System.Windows.Controls.Button;
 using ComboBox = System.Windows.Controls.ComboBox;
 using ContextMenu = System.Windows.Controls.ContextMenu;
 using Label = System.Windows.Controls.Label;
-using MessageBox = System.Windows.MessageBox;
 using TextBox = System.Windows.Controls.TextBox;
 
 namespace PasteWin.App;
@@ -95,12 +94,8 @@ public partial class MainWindow
                 enabled: position > 1, glyph: "\uE74A");
             AddMenuItem(menu, "Move later", () => RunBoardChange(() => { current.MoveBoard(id, 1); return id; }),
                 enabled: position < BoardFilter.Items.Count - 1, glyph: "\uE74B");
-            AddMenuItem(menu, "Delete pinboard", async () =>
-            {
-                if (MessageBox.Show(this, "Delete this pinboard? Clips still present in history will stay there.",
-                        "PasteWin", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
-                    await RunBoardChange(() => { current.DeleteBoard(id); return null; });
-            }, glyph: "\uE74D");
+            AddMenuItem(menu, "Permanently delete pinboard…", () => ConfirmDeleteBoard(current, id, selected.Name),
+                glyph: "\uE74D", destructive: true);
         }
 
         if (Results.SelectedItem is HistoryEntry entry)
@@ -188,6 +183,20 @@ public partial class MainWindow
         });
     }
 
+    private async Task ConfirmDeleteBoard(HistoryLibrary current, Guid id, string name)
+    {
+        if (!ShowPrompt(this, $"Permanently delete “{name}”?",
+                "Clips stored only on this pinboard will be deleted. Clips still in clipboard history will stay there.",
+                "Delete pinboard", destructive: true))
+            return;
+
+        await RunBoardChange(() =>
+        {
+            current.DeleteBoard(id);
+            return null;
+        }, () => $"Deleted pinboard “{name}”.");
+    }
+
     private async Task RunBoardChange(Func<Guid?> change, Func<string>? message = null)
     {
         try
@@ -205,9 +214,11 @@ public partial class MainWindow
     }
 
     private static void AddMenuItem(ItemsControl menu, string title, Func<Task> action, bool enabled = true,
-        string? glyph = null)
+        string? glyph = null, bool destructive = false)
     {
         var item = new MenuItem { Header = title, IsEnabled = enabled };
+        if (destructive)
+            item.Tag = "Destructive";
         if (glyph is not null)
             item.Icon = MenuIcon(glyph);
         item.Click += async (_, _) => await action();
@@ -226,7 +237,7 @@ public partial class MainWindow
 
         // Popup content uses its own visual tree. Carry the current rack palette into it.
         foreach (var key in new[] { "FluentMenuSurface", "FluentMenuShadow", "FluentMenuHover", "FluentText",
-                     "FluentSecondary", "FluentStroke", "FluentAccent" })
+                     "FluentSecondary", "FluentStroke", "FluentAccent", "FluentDangerText" })
         {
             if (target.TryFindResource(key) is { } value)
                 menu.Resources[key] = value;

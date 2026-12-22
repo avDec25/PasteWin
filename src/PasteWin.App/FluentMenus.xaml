@@ -57,6 +57,9 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="ItemSurface" Property="BorderBrush" Value="{DynamicResource FluentAccent}" />
                         </Trigger>
+                        <Trigger Property="Tag" Value="Destructive">
+                            <Setter Property="Foreground" Value="{DynamicResource FluentDangerText}" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource FluentSecondary}" />
                             <Setter Property="Cursor" Value="Arrow" />

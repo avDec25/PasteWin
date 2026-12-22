@@ -42,7 +42,8 @@ internal static class PinboardChecks
             library.Delete(null);
             Require(library.Search("pinned", boardId: two).Single().Id == pinned, "Erase history preserves board content");
             library.DeleteBoard(two);
-            Require(library.ReadText(pinned) is null, "Deleting the last board reference removes the payload");
+            Require(library.ListBoards().All(board => board.Id != two) && library.ReadText(pinned) is null,
+                "Deleting a pinboard removes the board and its exclusive clips");
 
             var remaining = Add(library, clock, "remaining");
             library.Pin(one, [remaining]);
@@ -55,6 +56,13 @@ internal static class PinboardChecks
             Require(library.Search("").Count == 0 && library.ReadText(unpinned) is null &&
                 library.Search("", boardId: one).Single() is { InHistory: false, Title: "remaining" },
                 "Erase history removes only clips without a pin");
+
+            var historyClip = Add(library, clock, "ok");
+            library.Pin(one, [historyClip]);
+            library.DeleteBoard(one);
+            Require(library.ListBoards().Count == 0 &&
+                library.Search("ok").Single() is { BoardId: null, InHistory: true },
+                "Deleting a pinboard preserves clips with a history entry");
         }
         finally
         {
