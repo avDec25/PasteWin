@@ -146,12 +146,13 @@ public partial class MainWindow
             .Select(name => new BoardChoice(null, name, name)).ToArray();
         var color = new ComboBox
         {
-            Style = (Style)FindResource("FluentPicker"), Height = 32,
+            Style = (Style)FindResource("FluentPicker"), Height = 32, MaxDropDownHeight = 420,
             ItemTemplate = (DataTemplate)FindResource("PinboardChoiceTemplate"),
             ItemsSource = palette, SelectedValuePath = nameof(BoardChoice.Color),
             SelectedValue = board?.Color ?? ChooseNewBoardColor(),
             Margin = new Thickness(0, 4, 0, 0),
         };
+        ScrollViewer.SetVerticalScrollBarVisibility(color, ScrollBarVisibility.Hidden);
         var save = CreateDialogButton("Save", primary: true);
         save.IsDefault = true;
         var content = new StackPanel { Margin = new Thickness(16) };

@@ -85,6 +85,7 @@
         <Setter Property="FontSize" Value="14" />
         <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource FluentText}" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
@@ -95,11 +96,17 @@
                             <DropShadowEffect BlurRadius="13" ShadowDepth="3" Direction="270"
                                               Opacity="{DynamicResource FluentMenuShadow}" />
                         </Border.Effect>
-                        <ScrollViewer MaxHeight="420" CanContentScroll="True" Focusable="False"
-                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer x:Name="MenuScroller" MaxHeight="420" CanContentScroll="True" Focusable="False"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
                             <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </ScrollViewer>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden">
+                            <Setter TargetName="MenuScroller" Property="MaxHeight" Value="Infinity" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -137,6 +144,7 @@
     <Style x:Key="FluentPicker" TargetType="ComboBox">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="MaxDropDownHeight" Value="320" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource FluentPickerItem}" />
         <Setter Property="Foreground" Value="{DynamicResource FluentText}" />
         <Setter Property="Background" Value="{DynamicResource FluentControl}" />
@@ -186,7 +194,8 @@
                                                       Opacity="{DynamicResource FluentMenuShadow}" />
                                 </Border.Effect>
                                 <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                              VerticalScrollBarVisibility="Auto" Focusable="False">
+                                              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                              Focusable="False">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
                             </Border>

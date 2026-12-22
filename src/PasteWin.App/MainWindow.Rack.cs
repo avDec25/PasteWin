@@ -275,6 +275,7 @@ public partial class MainWindow
             return;
 
         var menu = new ContextMenu();
+        ScrollViewer.SetVerticalScrollBarVisibility(menu, ScrollBarVisibility.Hidden);
         bool hasSelection = Results.SelectedItem is not null;
         bool isHistory = SelectedBoard.Id is null;
         AddMenuItem(menu, "Copy as plain text", () => CopySelected(SelectedInOrder(), plainText: true),
