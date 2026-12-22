@@ -6,6 +6,10 @@
     <ProjectReference Include="..\PasteWin.Windows\PasteWin.Windows.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Assets\copy-beep.mp3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <DisableWinExeOutputInference>true</DisableWinExeOutputInference>

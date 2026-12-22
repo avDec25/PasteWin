@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using PasteWin.Core;
 using PasteWin.Storage;
@@ -14,6 +15,7 @@ namespace PasteWin.App;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer refresh;
+    private readonly MediaPlayer copySound = new();
     private HistoryLibrary? library;
     private ClipboardMonitor? monitor;
     private TextCapture? capture;
@@ -25,6 +27,7 @@ public partial class MainWindow : Window
     {
         refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         InitializeComponent();
+        copySound.Open(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "copy-beep.mp3")));
         RefreshAppearance();
         SourceInitialized += (_, _) =>
         {
@@ -48,6 +51,7 @@ public partial class MainWindow : Window
             StopScrollAnimation();
             refresh.Stop();
             monitor?.Dispose();
+            copySound.Close();
         };
     }
 
@@ -224,6 +228,9 @@ public partial class MainWindow : Window
                 ClipboardWriteResult.UnavailableFiles => "A file is missing, no longer local, or the combined selection is too large.",
                 _ => "The selection could not be copied.",
             };
+
+            if (result == ClipboardWriteResult.Copied)
+                PlayCopySound();
         }
         catch (Exception error) when (error is InvalidOperationException or TypeInitializationException)
         {
@@ -232,6 +239,19 @@ public partial class MainWindow : Window
         finally
         {
             writeClipboard.Release();
+        }
+    }
+
+    private void PlayCopySound()
+    {
+        try
+        {
+            copySound.Stop();
+            copySound.Play();
+        }
+        catch (InvalidOperationException error)
+        {
+            System.Diagnostics.Debug.WriteLine(error);
         }
     }
 
